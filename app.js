@@ -68,9 +68,10 @@ async function translate(text,a,b){
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const noSR=l=>{S.nosr[l]=1;ls.s('nosr',S.nosr)};
 const canSR=l=>SR&&!S.nosr[l];
+const mute={};
 function hear(l,on,done,fail){quiet();let my,w,t='',err='';
- const dead=()=>{if(rec!==my)return;rec=null;try{my.abort()}catch{}if(t)done(t);else{noSR(l);fail('silent')}},alive=()=>{clearTimeout(w);w=setTimeout(()=>{try{my.stop()}catch{}w=setTimeout(dead,2500)},15000)};
- try{my=rec=new SR;my.lang=TAG[l];my.interimResults=true;my.maxAlternatives=1;my.onstart=my.onaudiostart=alive;my.onresult=e=>{if(rec!==my)return;alive();t=[...e.results].map(r=>r[0].transcript).join('');on(t)};my.onerror=e=>{err=e.error};my.onend=()=>{clearTimeout(w);if(rec!==my)return;rec=null;if(t)done(t);else{if(/not-allowed|language|audio-capture/.test(err))noSR(l);fail(err)}};my.start();w=setTimeout(dead,7000)}catch(e){rec=null;noSR(l);fail('start')}}
+ const dead=()=>{if(rec!==my)return;rec=null;try{my.abort()}catch{}if(t)done(t);else{/* אולי חלון האישור עדיין פתוח: לא זוכרים את זה, ורק אחרי פעמיים עוברים להקלדה עד הפתיחה הבאה */if((mute[l]=(mute[l]||0)+1)>1)S.nosr={...S.nosr,[l]:1};fail('silent')}},alive=()=>{clearTimeout(w);w=setTimeout(()=>{try{my.stop()}catch{}w=setTimeout(dead,2500)},15000)};
+ try{my=rec=new SR;my.lang=TAG[l];my.interimResults=true;my.maxAlternatives=1;my.onstart=my.onaudiostart=alive;my.onresult=e=>{if(rec!==my)return;alive();t=[...e.results].map(r=>r[0].transcript).join('');on(t)};my.onerror=e=>{err=e.error};my.onend=()=>{clearTimeout(w);if(rec!==my)return;rec=null;if(t)done(t);else{if(/not-allowed|language|audio-capture/.test(err))noSR(l);fail(err)}};my.start();w=setTimeout(dead,12000)}catch(e){rec=null;noSR(l);fail('start')}}
 
 /* ---------- עזרי טיול ---------- */
 const T_=()=>S.trip,mine=t=>Object.entries(S.items).filter(([,x])=>x.type===t).sort((a,b)=>(a[1].from||'9').localeCompare(b[1].from||'9'));
@@ -86,7 +87,7 @@ const curStep=a=>{let c=0;a.forEach((s,k)=>{if(s.at<=now())c=k});return c};
 /* צעדי היום עם סימון מה קורה עכשיו */
 const stepsHtml=(g,on)=>{const t=g.s.map(s=>s[2]?+new Date(s[2]):0);let c=-1;t.forEach((x,k)=>{if(x&&x<=now())c=k});let nx=t.findIndex((x,k)=>k>c&&x);if(nx<0)nx=t.length;return `<ol class="steps">${g.s.map((s,k)=>`<li class="${!on||c<0?'':k<c?'past':k<nx?'cur':''}"><b>${s[0]}</b><span>${L(s[1])}</span></li>`).join('')}</ol>`};
 let mapOn=false,mapM=null;
-const openMap=async at=>{if(mapOn)return;mapOn=true;toast(raw('mapload'));try{mapM||=await import('./map.js');$('toast').classList.remove('on');wake(true);mapM.open({T:T_,E,U,raw,now,until,steps,curStep,map,toast,keep,lang:S.lang,t:a=>a[ix()],ic:k=>ic(k==='back'?(S.lang==='he'?'right':'left'):k==='fwd'?(S.lang==='he'?'left':'right'):k),card:k=>k==='air'?A.air():k.startsWith('my:')?A.myaddr(k.slice(3)):A.addr(k),hotels:()=>A.cat('hotels'),keepLL:(id,ll)=>{S.items={...S.items,[id]:{...S.items[id],ll}};ls.s('items',S.items)},closed:()=>{mapOn=false;wake(false);draw()}},at)}catch(e){mapOn=false;mapM=null;toast(raw('noNetMap'));console.error(e)}};
+const openMap=async at=>{if(mapOn)return;mapOn=true;toast(raw('mapload'));try{if(!T_().pts)await unlock(ls.g('code',''));mapM||=await import('./map.js');$('toast').classList.remove('on');wake(true);mapM.open({T:T_,E,U,raw,now,until,steps,curStep,map,toast,keep,lang:S.lang,t:a=>a[ix()],ic:k=>ic(k==='back'?(S.lang==='he'?'right':'left'):k==='fwd'?(S.lang==='he'?'left':'right'):k),card:k=>k==='air'?A.air():k.startsWith('my:')?A.myaddr(k.slice(3)):A.addr(k),hotels:()=>A.cat('hotels'),keepLL:(id,ll)=>{S.items={...S.items,[id]:{...S.items[id],ll}};ls.s('items',S.items)},closed:()=>{mapOn=false;wake(false);draw()}},at)}catch(e){$('mapv')?.remove();document.body.style.overflow='';wake(false);mapOn=false;mapM=null;toast(raw('noNetMap'));console.error(e)}};
 const mapCard=()=>`<button class="mapc" data-a="map"><span>${U('mapt')}<small>${U('maps')}</small></span><i>${ic('globe')}</i></button>`;
 const openG=()=>T_().tasks.filter(g=>!g.until||new Date(g.until)>now());
 const tasks=()=>openG().flatMap(g=>g.l).concat(mine('todo').map(([id,x])=>[id,[x.name,x.name,x.name]]));
